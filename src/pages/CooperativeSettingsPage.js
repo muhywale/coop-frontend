@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from "react";
-import { getMyCooperative, updateMyCooperative } from "../api/api";
+import {
+  getMyCooperative,
+  updateMyCooperative,
+  uploadLogo,
+  deleteLogo,
+} from "../api/api";
 import { useAuth } from "../context/AuthContext";
+import { logoSrc } from "../utils/logo";
+import { logoFromFile } from "../utils/imageResize";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 
@@ -19,6 +26,8 @@ function CooperativeSettingsPage() {
   });
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [logoMessage, setLogoMessage] = useState(null);
+  const [logoBusy, setLogoBusy] = useState(false);
 
   useEffect(() => {
     getMyCooperative().then((res) =>
@@ -35,6 +44,53 @@ function CooperativeSettingsPage() {
   }, []);
 
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
+  const uploaded = form.logo_url.startsWith("/api/cooperative-logo/");
+
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so the same file can be chosen again
+    if (!file) return;
+
+    setLogoBusy(true);
+    setLogoMessage(null);
+    try {
+      const image = await logoFromFile(file);
+      const res = await uploadLogo({ image });
+      setForm((current) => ({ ...current, logo_url: res.data.logo_url }));
+      login({ ...user, logo_url: res.data.logo_url });
+      setLogoMessage({
+        text: "Logo saved. It now shows in the menu.",
+        ok: true,
+      });
+    } catch (err) {
+      setLogoMessage({
+        text:
+          err.response?.data?.error || err.message || "Couldn't save the logo.",
+        ok: false,
+      });
+    } finally {
+      setLogoBusy(false);
+    }
+  };
+
+  const handleRemove = async () => {
+    if (!window.confirm("Remove the logo?")) return;
+    setLogoBusy(true);
+    setLogoMessage(null);
+    try {
+      await deleteLogo();
+      setForm((current) => ({ ...current, logo_url: "" }));
+      login({ ...user, logo_url: null });
+      setLogoMessage({ text: "Logo removed.", ok: true });
+    } catch (err) {
+      setLogoMessage({
+        text: err.response?.data?.error || "Couldn't remove the logo.",
+        ok: false,
+      });
+    } finally {
+      setLogoBusy(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -73,17 +129,82 @@ function CooperativeSettingsPage() {
             className={inputClass}
           />
         </div>
+
         <div>
-          <label className="text-xs text-gray-500">
-            Logo address (optional)
-          </label>
-          <input
-            value={form.logo_url}
-            onChange={set("logo_url")}
-            className={inputClass}
-            placeholder="https://..."
-          />
+          <label className="text-xs text-gray-500 block mb-2">Logo</label>
+          <div className="flex items-center gap-4">
+            {form.logo_url ? (
+              <img
+                src={logoSrc(form.logo_url)}
+                alt=""
+                className="w-16 h-16 rounded-full object-cover border border-gray-200"
+              />
+            ) : (
+              <div className="w-16 h-16 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center text-xs text-gray-400">
+                None
+              </div>
+            )}
+            <div className="space-y-1">
+              <div className="flex flex-wrap gap-2">
+                <label
+                  className={`inline-block text-sm font-medium border border-gray-300 rounded-md px-3 py-2 ${
+                    logoBusy
+                      ? "opacity-50 cursor-wait"
+                      : "cursor-pointer hover:bg-gray-50"
+                  }`}
+                >
+                  {logoBusy
+                    ? "Working..."
+                    : uploaded
+                      ? "Change picture"
+                      : "Choose file"}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleFile}
+                    disabled={logoBusy}
+                    className="hidden"
+                  />
+                </label>
+                {form.logo_url && (
+                  <button
+                    type="button"
+                    onClick={handleRemove}
+                    disabled={logoBusy}
+                    className="text-sm text-red-600 border border-red-200 hover:bg-red-50 rounded-md px-3 py-2"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-gray-500">
+                PNG or JPG. It's shrunk for you and shown in a circle.
+              </p>
+            </div>
+          </div>
+          {logoMessage && (
+            <p
+              className={`text-sm mt-2 ${logoMessage.ok ? "text-green-600" : "text-red-600"}`}
+            >
+              {logoMessage.text}
+            </p>
+          )}
+
+          {!uploaded && (
+            <details className="mt-3">
+              <summary className="text-xs text-gray-500 cursor-pointer">
+                Or use a web address instead
+              </summary>
+              <input
+                value={form.logo_url}
+                onChange={set("logo_url")}
+                className={`${inputClass} mt-2`}
+                placeholder="https://..."
+              />
+            </details>
+          )}
         </div>
+
         <div>
           <label className="text-xs text-gray-500">Primary colour</label>
           <input
@@ -93,6 +214,7 @@ function CooperativeSettingsPage() {
             className="h-10 w-20 border border-gray-300 rounded-md"
           />
         </div>
+
         <div className="border-t border-gray-100 pt-4">
           <h3 className="font-semibold mb-1">Loan repayments</h3>
           <label className="text-xs text-gray-500">

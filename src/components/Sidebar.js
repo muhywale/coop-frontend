@@ -35,6 +35,7 @@ import {
   getPlatformResetCount,
   getRequestCount,
 } from "../api/api";
+import { logoSrc } from "../utils/logo";
 
 // Each colour is written out in full so Tailwind includes the classes
 const COLORS = {
@@ -318,7 +319,7 @@ function Sidebar({ isAdmin, onLogout, userLabel, user }) {
       <div className="flex items-center gap-3 px-4 py-4 border-b border-gray-100">
         {user?.logo_url ? (
           <img
-            src={user.logo_url}
+            src={logoSrc(user.logo_url)}
             alt=""
             className="w-9 h-9 rounded-full object-cover"
           />
@@ -383,7 +384,7 @@ function Sidebar({ isAdmin, onLogout, userLabel, user }) {
         <div className="flex items-center gap-3 min-w-0">
           {user?.logo_url ? (
             <img
-              src={user.logo_url}
+              src={logoSrc(user.logo_url)}
               alt=""
               className="w-8 h-8 rounded-full object-cover"
             />

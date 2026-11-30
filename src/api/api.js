@@ -230,3 +230,5 @@ export const getMemberProfile = (id) => api.get(`/member-profiles/${id}`);
 export const updateMemberProfile = (id, data) =>
   api.put(`/member-profiles/${id}`, data);
 export const getMemberDirectory = () => api.get("/member-profiles");
+export const uploadLogo = (data) => api.post("/cooperative-logo", data);
+export const deleteLogo = () => api.delete("/cooperative-logo");
