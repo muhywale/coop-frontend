@@ -54,6 +54,7 @@ import FineRulesPage from "./pages/FineRulesPage";
 import LoanFormFeesPage from "./pages/LoanFormFeesPage";
 import MemberDetailsPage from "./pages/MemberDetailsPage";
 import MemberDirectoryPage from "./pages/MemberDirectoryPage";
+import PassbookPage from "./pages/PassbookPage";
 
 function AppContent() {
   const { user, logout } = useAuth();
@@ -426,6 +427,14 @@ function AppContent() {
             element={
               <ProtectedRoute adminOnly>
                 <MemberDirectoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/passbook"
+            element={
+              <ProtectedRoute adminOnly>
+                <PassbookPage />
               </ProtectedRoute>
             }
           />

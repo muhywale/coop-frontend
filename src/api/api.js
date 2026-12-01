@@ -232,3 +232,10 @@ export const updateMemberProfile = (id, data) =>
 export const getMemberDirectory = () => api.get("/member-profiles");
 export const uploadLogo = (data) => api.post("/cooperative-logo", data);
 export const deleteLogo = () => api.delete("/cooperative-logo");
+export const getPassbooks = (status) =>
+  api.get("/passbook", { params: { status } });
+export const getPassbookSheets = (ids, to) =>
+  api.get("/passbook/sheets", { params: { ids: ids.join(","), to } });
+export const markPassbooks = (data) => api.post("/passbook/mark", data);
+export const setPassbookBaseline = (data) =>
+  api.post("/passbook/baseline", data);

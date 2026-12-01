@@ -28,6 +28,7 @@ import {
   Menu,
   X,
   ChevronRight,
+  Printer,
 } from "lucide-react";
 import Logo from "./ui/Logo";
 import {
@@ -109,6 +110,7 @@ const NAV = [
     links: [
       { to: "/", also: ["/members"], label: "Members", icon: Users },
       { to: "/member-directory", label: "Directory", icon: ClipboardList },
+      { to: "/passbook", label: "Passbook Updates", icon: Printer },
       { to: "/requests", label: "Requests", icon: Inbox, badge: "requests" },
     ],
   },
