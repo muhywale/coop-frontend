@@ -121,6 +121,7 @@ const NAV = [
     icon: Wallet,
     links: [
       { to: "/payment-entry", label: "Record Payment", icon: Wallet },
+      { to: "/member-payment", label: "One Member", icon: User },
       { to: "/payments-ledger", label: "Payments Ledger", icon: BookOpen },
       {
         to: "/all-transactions",

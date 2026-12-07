@@ -239,3 +239,4 @@ export const getPassbookSheets = (ids, to) =>
 export const markPassbooks = (data) => api.post("/passbook/mark", data);
 export const setPassbookBaseline = (data) =>
   api.post("/passbook/baseline", data);
+export const getMemberStatus = (id) => api.get(`/member-status/${id}`);

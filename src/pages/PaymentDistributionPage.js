@@ -163,6 +163,20 @@ function PaymentDistributionPage() {
   );
   const enteredCount = members.filter((m) => hasEntry(m.id)).length;
 
+  // Members currently shown, after the search box (used to fill just the people you searched for)
+  const shownIds = () => {
+    const q = search.trim().toLowerCase();
+    return new Set(
+      members
+        .filter(
+          (m) =>
+            m.full_name.toLowerCase().includes(q) ||
+            (m.member_number || "").toLowerCase().includes(q),
+        )
+        .map((m) => m.id),
+    );
+  };
+
   // Pre-fill what is still owed for the week/month containing the chosen date
   const handleFill = async () => {
     setFilling(true);
@@ -171,8 +185,10 @@ function PaymentDistributionPage() {
       const res = await getPaymentSchedule(fillPeriod, date);
       const next = { ...rowValues };
       let filled = 0;
+      const only = search.trim() ? shownIds() : null;
 
       res.data.rows.forEach((r) => {
+        if (only && !only.has(r.member_id)) return;
         const memberVals = { ...(next[r.member_id] || {}) };
         let changed = false;
         res.data.columns.forEach((c) => {
@@ -194,7 +210,7 @@ function PaymentDistributionPage() {
 
       setRowValues(next);
       setMessage({
-        text: `Filled ${filled} amount(s) still owed for the ${fillPeriod === "week" ? "week" : "month"} of ${fmtDate(date)}. Check and adjust before saving.`,
+        text: `Filled ${filled} amount(s) still owed${only ? ` for the ${only.size} member(s) shown` : ""} for the ${fillPeriod === "week" ? "week" : "month"} of ${fmtDate(date)}. Check and adjust before saving.`,
         ok: true,
       });
     } catch (err) {
@@ -323,7 +339,11 @@ function PaymentDistributionPage() {
             <option value="month">Monthly</option>
           </select>
           <Button variant="secondary" onClick={handleFill} disabled={filling}>
-            {filling ? "Filling..." : "Fill expected from schedule"}
+            {filling
+              ? "Filling..."
+              : search.trim()
+                ? "Fill expected for members shown"
+                : "Fill expected from schedule"}
           </Button>
         </div>
       </div>
