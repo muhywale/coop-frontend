@@ -1,11 +1,17 @@
 import React, { useState, useEffect, useCallback, useMemo, memo } from "react";
+import { useAuth } from "../context/AuthContext";
 import {
   getMembers,
   getProducts,
   getPaymentSchedule,
   recordBulkPayments,
+  getPaymentLayouts,
+  savePaymentLayout,
+  deletePaymentLayout,
+  setDefaultPaymentLayout,
 } from "../api/api";
 import { toLocalDateString } from "../utils/dateHelper";
+import PaymentLayoutPanel from "../components/PaymentLayoutPanel";
 import Button from "../components/ui/Button";
 
 const EMPTY = {};
@@ -31,6 +37,21 @@ const GROUP_STYLE = {
 };
 const CATEGORY_ORDER = { savings: 0, other: 1, loan: 2 };
 
+const DEFAULT_CONFIG = {
+  columns: null,
+  member_order: "name",
+  number_style: "combined",
+  show_sn: false,
+  enter_moves: "down",
+};
+const normalizeConfig = (cfg) => ({
+  ...DEFAULT_CONFIG,
+  ...(cfg || {}),
+  columns: Array.isArray(cfg?.columns) ? cfg.columns : null,
+});
+const sameConfig = (a, b) =>
+  JSON.stringify(normalizeConfig(a)) === JSON.stringify(normalizeConfig(b));
+
 // One member row. Memoised so typing in one row doesn't re-render the rest.
 const MemberRow = memo(function MemberRow({
   member,
@@ -38,26 +59,65 @@ const MemberRow = memo(function MemberRow({
   columns,
   values,
   onChange,
+  view,
 }) {
   const rowTotal = columns.reduce((s, c) => s + num(values[c.id]), 0);
 
-  // Enter moves down to the same column in the next row, like a spreadsheet
-  const handleKeyDown = (e, colId) => {
+  // Enter moves like a spreadsheet: down to the next member, or across to the next column
+  const handleKeyDown = (e) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    const next = document.querySelector(
-      `input[data-row="${rowIndex + 1}"][data-col="${colId}"]`,
-    );
-    if (next) next.focus();
+    const colIndex = Number(e.target.dataset.index);
+    const find = (row, col) =>
+      document.querySelector(
+        `input[data-row="${row}"][data-index="${col}"]:not(:disabled)`,
+      );
+
+    if (view.enter_moves === "right") {
+      for (let r = rowIndex; r <= rowIndex + 1; r++) {
+        for (
+          let c = r === rowIndex ? colIndex + 1 : 0;
+          c < columns.length;
+          c++
+        ) {
+          const next = find(r, c);
+          if (next) {
+            next.focus();
+            next.select?.();
+            return;
+          }
+        }
+      }
+    } else {
+      const next = find(rowIndex + 1, colIndex);
+      if (next) {
+        next.focus();
+        next.select?.();
+      }
+    }
   };
 
   return (
     <tr className="border-b border-gray-50 hover:bg-gray-50">
       <td className="py-1 px-3 text-sm whitespace-nowrap sticky left-0 bg-white">
-        {member.member_number ? `${member.member_number} — ` : ""}
-        {member.full_name}
+        <div className="flex items-center gap-3">
+          {view.show_sn && (
+            <span className="w-8 text-xs text-gray-400">{rowIndex + 1}</span>
+          )}
+          {view.number_style === "separate" && (
+            <span className="w-16 text-gray-600">
+              {member.member_number || ""}
+            </span>
+          )}
+          <span>
+            {view.number_style === "combined" && member.member_number
+              ? `${member.member_number} — `
+              : ""}
+            {member.full_name}
+          </span>
+        </div>
       </td>
-      {columns.map((c) => (
+      {columns.map((c, index) => (
         <td key={c.id} className="py-1 px-2">
           <input
             type="number"
@@ -65,10 +125,10 @@ const MemberRow = memo(function MemberRow({
             min="0"
             disabled={!c.linked_account_id}
             data-row={rowIndex}
-            data-col={c.id}
+            data-index={index}
             value={values[c.id] ?? ""}
             onChange={(e) => onChange(member.id, c.id, e.target.value)}
-            onKeyDown={(e) => handleKeyDown(e, c.id)}
+            onKeyDown={handleKeyDown}
             onWheel={(e) => e.target.blur()}
             className={cellInput}
           />
@@ -82,10 +142,20 @@ const MemberRow = memo(function MemberRow({
 });
 
 function PaymentDistributionPage() {
+  const { user } = useAuth();
+  const storageKey = `payment-layout-${user?.cooperative_id || "x"}`;
+
   const [members, setMembers] = useState([]);
   const [products, setProducts] = useState([]);
   const [rowValues, setRowValues] = useState({});
   const [loading, setLoading] = useState(true);
+
+  const [layouts, setLayouts] = useState([]);
+  const [layoutId, setLayoutId] = useState("standard");
+  const [config, setConfig] = useState(DEFAULT_CONFIG);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [layoutBusy, setLayoutBusy] = useState(false);
+  const [layoutMessage, setLayoutMessage] = useState(null);
 
   const [date, setDate] = useState(toLocalDateString(new Date()));
   const [notes, setNotes] = useState("");
@@ -96,24 +166,134 @@ function PaymentDistributionPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
 
+  const remember = (value) => {
+    try {
+      localStorage.setItem(storageKey, value);
+    } catch {
+      /* storage can be unavailable */
+    }
+  };
+
   useEffect(() => {
-    Promise.all([getMembers(), getProducts()])
-      .then(([memRes, prodRes]) => {
-        setMembers(
-          memRes.data
-            .filter((m) => m.status === "active")
-            .sort((a, b) => a.full_name.localeCompare(b.full_name)),
-        );
+    Promise.all([
+      getMembers(),
+      getProducts(),
+      getPaymentLayouts().catch(() => ({ data: [] })),
+    ])
+      .then(([memRes, prodRes, layoutRes]) => {
+        setMembers(memRes.data.filter((m) => m.status === "active"));
         setProducts(prodRes.data);
+
+        const list = Array.isArray(layoutRes.data) ? layoutRes.data : [];
+        setLayouts(list);
+
+        let remembered = null;
+        try {
+          remembered = localStorage.getItem(storageKey);
+        } catch {
+          /* ignore */
+        }
+        const chosen =
+          remembered === "standard"
+            ? null
+            : list.find((l) => String(l.id) === remembered) ||
+              list.find((l) => l.is_default) ||
+              null;
+        if (chosen) {
+          setLayoutId(String(chosen.id));
+          setConfig(normalizeConfig(chosen.config));
+        }
       })
       .catch(() =>
         setMessage({ text: "Failed to load members and products", ok: false }),
       )
       .finally(() => setLoading(false));
-  }, []);
+  }, [storageKey]);
 
-  // Savings, then fees, then loan repayments; stable so memoised rows don't re-render needlessly
-  const columns = useMemo(
+  const applyLayout = (id, list = layouts) => {
+    const found = list.find((l) => String(l.id) === String(id));
+    if (id === "standard" || !found) {
+      setLayoutId("standard");
+      setConfig(DEFAULT_CONFIG);
+      remember("standard");
+      return;
+    }
+    setLayoutId(String(found.id));
+    setConfig(normalizeConfig(found.config));
+    remember(String(found.id));
+  };
+
+  const currentLayout =
+    layouts.find((l) => String(l.id) === String(layoutId)) || null;
+  const savedConfig = currentLayout
+    ? normalizeConfig(currentLayout.config)
+    : DEFAULT_CONFIG;
+  const dirty = !sameConfig(config, savedConfig);
+
+  const runLayoutAction = async (action, success) => {
+    setLayoutBusy(true);
+    setLayoutMessage(null);
+    try {
+      const res = await action();
+      setLayoutMessage({ text: success, ok: true });
+      return res;
+    } catch (err) {
+      setLayoutMessage({
+        text: err.response?.data?.error || "Couldn't save the layout.",
+        ok: false,
+      });
+      return null;
+    } finally {
+      setLayoutBusy(false);
+    }
+  };
+
+  const handleSaveAs = async (name) => {
+    const res = await runLayoutAction(
+      () => savePaymentLayout({ name, config }),
+      "Layout saved.",
+    );
+    if (!res) return false;
+    setLayouts(res.data.layouts);
+    applyLayout(res.data.id, res.data.layouts);
+    return true;
+  };
+
+  const handleUpdate = async () => {
+    const res = await runLayoutAction(
+      () => savePaymentLayout({ name: currentLayout.name, config }),
+      "Layout updated.",
+    );
+    if (res) {
+      setLayouts(res.data.layouts);
+      applyLayout(res.data.id, res.data.layouts);
+    }
+  };
+
+  const handleDeleteLayout = async () => {
+    if (!window.confirm(`Delete the layout “${currentLayout.name}”?`)) return;
+    const res = await runLayoutAction(
+      () => deletePaymentLayout(currentLayout.id),
+      "Layout deleted.",
+    );
+    if (res) {
+      setLayouts(res.data.layouts);
+      applyLayout("standard", res.data.layouts);
+    }
+  };
+
+  const handleMakeDefault = async (id) => {
+    const res = await runLayoutAction(
+      () => setDefaultPaymentLayout(id),
+      id === "none"
+        ? "The standard layout is now the default."
+        : "This layout is now the default.",
+    );
+    if (res) setLayouts(res.data.layouts);
+  };
+
+  // Every payment account, in the standard order: savings, then fees, then loan repayments
+  const allColumns = useMemo(
     () =>
       products
         .filter((p) => CATEGORY_ORDER[p.category] !== undefined)
@@ -125,7 +305,16 @@ function PaymentDistributionPage() {
     [products],
   );
 
+  // The columns the chosen layout shows, in its order
+  const columns = useMemo(() => {
+    if (!config.columns) return allColumns;
+    const byId = new Map(allColumns.map((p) => [p.id, p]));
+    return config.columns.map((id) => byId.get(id)).filter(Boolean);
+  }, [allColumns, config.columns]);
+
+  // Group labels only make sense in the standard order
   const groups = useMemo(() => {
+    if (config.columns) return [];
     const result = [];
     columns.forEach((c) => {
       const last = result[result.length - 1];
@@ -133,7 +322,36 @@ function PaymentDistributionPage() {
       else result.push({ category: c.category, count: 1 });
     });
     return result;
-  }, [columns]);
+  }, [columns, config.columns]);
+
+  const sortedMembers = useMemo(() => {
+    const list = [...members];
+    if (config.member_order === "number") {
+      list.sort((a, b) => {
+        const an = a.member_number || "";
+        const bn = b.member_number || "";
+        if (!an && !bn) return a.full_name.localeCompare(b.full_name);
+        if (!an) return 1;
+        if (!bn) return -1;
+        return (
+          an.localeCompare(bn, undefined, { numeric: true }) ||
+          a.full_name.localeCompare(b.full_name)
+        );
+      });
+    } else {
+      list.sort((a, b) => a.full_name.localeCompare(b.full_name));
+    }
+    return list;
+  }, [members, config.member_order]);
+
+  const view = useMemo(
+    () => ({
+      number_style: config.number_style,
+      show_sn: config.show_sn,
+      enter_moves: config.enter_moves,
+    }),
+    [config.number_style, config.show_sn, config.enter_moves],
+  );
 
   const updateCell = useCallback((memberId, productId, value) => {
     setRowValues((prev) => ({
@@ -142,32 +360,40 @@ function PaymentDistributionPage() {
     }));
   }, []);
 
+  // Amounts count whether or not their column is currently shown, so nothing is ever dropped silently
   const hasEntry = (memberId) =>
-    columns.some((c) => num(rowValues[memberId]?.[c.id]) > 0);
+    allColumns.some((c) => num(rowValues[memberId]?.[c.id]) > 0);
 
   const columnTotals = useMemo(() => {
     const totals = {};
-    columns.forEach((c) => {
+    allColumns.forEach((c) => {
       totals[c.id] = 0;
     });
     Object.values(rowValues).forEach((row) => {
-      columns.forEach((c) => {
+      allColumns.forEach((c) => {
         totals[c.id] += num(row[c.id]);
       });
     });
     return totals;
-  }, [rowValues, columns]);
+  }, [rowValues, allColumns]);
 
   const grandTotal = round2(
     Object.values(columnTotals).reduce((s, v) => s + v, 0),
   );
-  const enteredCount = members.filter((m) => hasEntry(m.id)).length;
+  const shownIdSet = new Set(columns.map((c) => c.id));
+  const hiddenTotal = round2(
+    allColumns.reduce(
+      (s, c) => (shownIdSet.has(c.id) ? s : s + columnTotals[c.id]),
+      0,
+    ),
+  );
+  const enteredCount = sortedMembers.filter((m) => hasEntry(m.id)).length;
 
   // Members currently shown, after the search box (used to fill just the people you searched for)
   const shownIds = () => {
     const q = search.trim().toLowerCase();
     return new Set(
-      members
+      sortedMembers
         .filter(
           (m) =>
             m.full_name.toLowerCase().includes(q) ||
@@ -177,7 +403,7 @@ function PaymentDistributionPage() {
     );
   };
 
-  // Pre-fill what is still owed for the week/month containing the chosen date
+  // Pre-fill what is still owed for the week/month containing the chosen date, in the columns you can see
   const handleFill = async () => {
     setFilling(true);
     setMessage(null);
@@ -230,9 +456,9 @@ function PaymentDistributionPage() {
     }
 
     const entries = [];
-    members.forEach((m) => {
+    sortedMembers.forEach((m) => {
       const amounts = {};
-      columns.forEach((c) => {
+      allColumns.forEach((c) => {
         const v = num(rowValues[m.id]?.[c.id]);
         if (v > 0) amounts[c.id] = v;
       });
@@ -281,7 +507,7 @@ function PaymentDistributionPage() {
   if (loading) return <p className="text-gray-500">Loading...</p>;
 
   const q = search.trim().toLowerCase();
-  const visibleMembers = members.filter((m) => {
+  const visibleMembers = sortedMembers.filter((m) => {
     if (
       q &&
       !(
@@ -308,6 +534,54 @@ function PaymentDistributionPage() {
         <h2 className="text-2xl font-bold">Record Payments</h2>
         {saveButton}
       </div>
+
+      <div className="flex flex-wrap items-end gap-3">
+        <div>
+          <label className="text-xs text-gray-500 block">Sheet layout</label>
+          <div className="flex items-center gap-2">
+            <select
+              value={layoutId}
+              onChange={(e) => applyLayout(e.target.value)}
+              className={filterClass}
+            >
+              <option value="standard">Standard layout</option>
+              {layouts.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                  {l.is_default ? " (default)" : ""}
+                </option>
+              ))}
+            </select>
+            <Button
+              variant="secondary"
+              onClick={() => setPanelOpen(!panelOpen)}
+            >
+              {panelOpen ? "Hide columns" : "Columns..."}
+            </Button>
+            {dirty && (
+              <span className="text-xs text-amber-700">Unsaved changes</span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {panelOpen && (
+        <PaymentLayoutPanel
+          products={allColumns}
+          config={config}
+          onChange={setConfig}
+          layouts={layouts}
+          layoutId={layoutId}
+          dirty={dirty}
+          busy={layoutBusy}
+          message={layoutMessage}
+          onSaveAs={handleSaveAs}
+          onUpdate={handleUpdate}
+          onDelete={handleDeleteLayout}
+          onMakeDefault={handleMakeDefault}
+          onClose={() => setPanelOpen(false)}
+        />
+      )}
 
       <div className="flex flex-wrap items-end gap-3">
         <div>
@@ -364,9 +638,16 @@ function PaymentDistributionPage() {
           Show only members with amounts
         </label>
         <span className="text-xs text-gray-500">
-          {visibleMembers.length} of {members.length} members
+          {visibleMembers.length} of {sortedMembers.length} members
         </span>
       </div>
+
+      {hiddenTotal > 0 && (
+        <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-4 py-2">
+          {money(hiddenTotal)} is entered in columns this layout hides. It will
+          still be recorded when you save.
+        </p>
+      )}
 
       {message && (
         <div
@@ -388,21 +669,31 @@ function PaymentDistributionPage() {
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-auto max-h-[68vh]">
         <table className="w-full text-left text-sm">
           <thead className="sticky top-0 z-10">
-            <tr>
-              <th className="bg-gray-50 sticky left-0" />
-              {groups.map((g) => (
-                <th
-                  key={g.category}
-                  colSpan={g.count}
-                  className={`py-1 px-2 text-xs font-semibold uppercase text-center ${GROUP_STYLE[g.category]}`}
-                >
-                  {GROUP_LABEL[g.category]}
-                </th>
-              ))}
-              <th className="bg-gray-50" />
-            </tr>
+            {groups.length > 0 && (
+              <tr>
+                <th className="bg-gray-50 sticky left-0" />
+                {groups.map((g) => (
+                  <th
+                    key={g.category}
+                    colSpan={g.count}
+                    className={`py-1 px-2 text-xs font-semibold uppercase text-center ${GROUP_STYLE[g.category]}`}
+                  >
+                    {GROUP_LABEL[g.category]}
+                  </th>
+                ))}
+                <th className="bg-gray-50" />
+              </tr>
+            )}
             <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wide border-b border-gray-200">
-              <th className="py-2 px-3 sticky left-0 bg-gray-50">Member</th>
+              <th className="py-2 px-3 sticky left-0 bg-gray-50">
+                <div className="flex items-center gap-3">
+                  {config.show_sn && <span className="w-8">S/N</span>}
+                  {config.number_style === "separate" && (
+                    <span className="w-16">No.</span>
+                  )}
+                  <span>Member</span>
+                </div>
+              </th>
               {columns.map((c) => (
                 <th
                   key={c.id}
@@ -431,6 +722,7 @@ function PaymentDistributionPage() {
                 columns={columns}
                 values={rowValues[m.id] || EMPTY}
                 onChange={updateCell}
+                view={view}
               />
             ))}
           </tbody>

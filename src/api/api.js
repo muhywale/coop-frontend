@@ -240,3 +240,8 @@ export const markPassbooks = (data) => api.post("/passbook/mark", data);
 export const setPassbookBaseline = (data) =>
   api.post("/passbook/baseline", data);
 export const getMemberStatus = (id) => api.get(`/member-status/${id}`);
+export const getPaymentLayouts = () => api.get("/payment-layouts");
+export const savePaymentLayout = (data) => api.post("/payment-layouts", data);
+export const deletePaymentLayout = (id) => api.delete(`/payment-layouts/${id}`);
+export const setDefaultPaymentLayout = (id) =>
+  api.put(`/payment-layouts/${id}/default`);
