@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { isHiddenForManagement } from "../utils/roles";
 import {
   LayoutDashboard,
   Users,
@@ -217,8 +218,16 @@ function Sidebar({ isAdmin, onLogout, userLabel, user }) {
     reports: false,
   });
 
-  const resetCount = usePolledCount(isAdmin, getResetRequestCount);
-  const requestCount = usePolledCount(isAdmin, getRequestCount);
+  const readOnly = user?.role === "management";
+  const resetCount = usePolledCount(isAdmin && !readOnly, getResetRequestCount);
+  const requestCount = usePolledCount(isAdmin && !readOnly, getRequestCount);
+  // Management sees only the pages it can use
+  const visibleNav = readOnly
+    ? NAV.map((g) => ({
+        ...g,
+        links: g.links.filter((l) => !isHiddenForManagement(l.to)),
+      })).filter((g) => g.links.length > 0)
+    : NAV;
   const platformCount = usePolledCount(
     user?.role === "super_admin",
     getPlatformResetCount,
@@ -337,7 +346,7 @@ function Sidebar({ isAdmin, onLogout, userLabel, user }) {
       <nav className="flex-1 min-h-0 overflow-y-auto px-2 py-4 space-y-1">
         {isAdmin ? (
           <>
-            {NAV.map((group) => renderGroup(group, closeOnClick))}
+            {visibleNav.map((group) => renderGroup(group, closeOnClick))}
             {user?.role === "super_admin" && (
               <div className="pt-3 mt-2 border-t border-gray-100">
                 <p className="px-3 pb-1 text-xs font-semibold text-gray-400 uppercase">
@@ -397,6 +406,11 @@ function Sidebar({ isAdmin, onLogout, userLabel, user }) {
           <span className="font-bold text-primary-700 text-sm truncate">
             {user?.cooperative_name || ""}
           </span>
+          {readOnly && (
+            <span className="ml-auto text-[10px] uppercase bg-amber-100 text-amber-700 rounded-full px-2 py-0.5 whitespace-nowrap">
+              View only
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-1">
           <button

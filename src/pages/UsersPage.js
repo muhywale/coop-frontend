@@ -273,6 +273,7 @@ function UsersPage() {
             >
               <option value="member">Member (sees own profile)</option>
               <option value="admin">Admin (full access)</option>
+              <option value="management">Management (view only)</option>
             </select>
           </div>
           <Button type="submit" className="w-fit">
@@ -336,6 +337,7 @@ function UsersPage() {
                       >
                         <option value="member">Member</option>
                         <option value="admin">Admin</option>
+                        <option value="management">Management</option>
                       </select>
                     )}
                   </td>

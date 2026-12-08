@@ -1,6 +1,7 @@
 //import React from "react";
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { isStaff } from "./utils/roles";
 //import Navigation from "./components/Navigation";
 import ProtectedRoute from "./components/ProtectedRoute";
 import LoginPage from "./pages/LoginPage";
@@ -65,7 +66,7 @@ function AppContent() {
       <LogoWatermark />
       {user && (
         <Sidebar
-          isAdmin={user.role === "admin" || user.role === "super_admin"}
+          isAdmin={isStaff(user.role)}
           onLogout={logout}
           userLabel={user.username || user.email}
           user={user}
