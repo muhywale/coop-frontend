@@ -24,6 +24,7 @@ const HIDDEN_FOR_MANAGEMENT = [
   "/users",
   "/backup",
   "/activity-log",
+  "/compare-excel",
 ];
 
 export const isHiddenForManagement = (path) =>

@@ -245,3 +245,5 @@ export const savePaymentLayout = (data) => api.post("/payment-layouts", data);
 export const deletePaymentLayout = (id) => api.delete(`/payment-layouts/${id}`);
 export const setDefaultPaymentLayout = (id) =>
   api.put(`/payment-layouts/${id}/default`);
+export const getComparePayments = (from, to) =>
+  api.get("/compare/payments", { params: { from, to } });

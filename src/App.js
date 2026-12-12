@@ -57,6 +57,7 @@ import MemberDetailsPage from "./pages/MemberDetailsPage";
 import MemberDirectoryPage from "./pages/MemberDirectoryPage";
 import PassbookPage from "./pages/PassbookPage";
 import MemberPaymentPage from "./pages/MemberPaymentPage";
+import CompareExcelPage from "./pages/CompareExcelPage";
 
 function AppContent() {
   const { user, logout } = useAuth();
@@ -445,6 +446,14 @@ function AppContent() {
             element={
               <ProtectedRoute adminOnly>
                 <MemberPaymentPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/compare-excel"
+            element={
+              <ProtectedRoute adminOnly>
+                <CompareExcelPage />
               </ProtectedRoute>
             }
           />

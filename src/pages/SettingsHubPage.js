@@ -14,6 +14,7 @@ import {
   ListOrdered,
   Gavel,
   FileText,
+  GitCompare,
 } from "lucide-react";
 import { getResetRequestCount } from "../api/api";
 
@@ -130,6 +131,13 @@ const SECTIONS = [
         text: "The list of ledger accounts",
         icon: ListOrdered,
         color: "violet",
+      },
+      {
+        to: "/compare-excel",
+        label: "Compare with Excel",
+        text: "Check your Excel payments against the platform",
+        icon: GitCompare,
+        color: "amber",
       },
     ],
   },

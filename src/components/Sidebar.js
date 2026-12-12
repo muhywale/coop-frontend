@@ -94,6 +94,7 @@ const SETUP_PATHS = [
   "/chart-of-accounts",
   "/fine-rules",
   "/loan-form-fees",
+  "/compare-excel",
 ];
 
 // A group with no label is shown as a single top-level link
