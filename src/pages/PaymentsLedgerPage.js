@@ -432,11 +432,11 @@ function PaymentsLedgerPage() {
                     key={c.key}
                     style={frozenStyle(c)}
                     title={c.key === "member" ? row.full_name : undefined}
-                    className={`py-2 px-3 border-b border-gray-50 whitespace-nowrap ${
-                      c.sticky
-                        ? "sticky left-0 z-10 bg-white group-hover:bg-gray-50 overflow-hidden text-ellipsis"
-                        : ""
-                    } ${c.key === "member" ? "font-medium" : ""}`}
+                    className={`py-2 px-3 border-b border-gray-50 ${
+                      c.key === "member"
+                        ? `font-medium break-words leading-snug ${compact ? "text-xs" : ""}`
+                        : "whitespace-nowrap"
+                    } ${c.sticky ? "sticky left-0 z-10 bg-white group-hover:bg-gray-50" : ""}`}
                   >
                     {leadingContent(c, row, i)}
                   </td>
