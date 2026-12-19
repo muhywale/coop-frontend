@@ -247,3 +247,6 @@ export const setDefaultPaymentLayout = (id) =>
   api.put(`/payment-layouts/${id}/default`);
 export const getComparePayments = (from, to) =>
   api.get("/compare/payments", { params: { from, to } });
+export const checkActivation = (token) => api.get(`/activation/${token}`);
+export const completeActivation = (token, password) =>
+  api.post(`/activation/${token}`, { password });

@@ -13,6 +13,7 @@ import MemberSearchSelect from "../components/MemberSearchSelect";
 import { Table, TableHead, TableRow } from "../components/ui/Table";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
+import LoginLinkCard from "../components/LoginLinkCard";
 
 const inputClass = "w-full border border-gray-300 rounded-md px-3 py-2";
 const emptyForm = () => ({
@@ -26,6 +27,7 @@ function UsersPage() {
   const { user: me } = useAuth();
   const [users, setUsers] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [linkInfo, setLinkInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(emptyForm());
   const [search, setSearch] = useState("");
@@ -56,15 +58,26 @@ function UsersPage() {
     fetchRequests();
   }, []);
 
+  // A login link (nobody sees a password), or the older temporary password when one was typed
+  const showResult = (data, text) => {
+    if (data.activation) {
+      setLinkInfo(data.activation);
+      setMessage({ text, ok: true });
+    } else {
+      setLinkInfo(null);
+      setMessage({
+        text: `${text} Temporary password: ${data.temp_password}`,
+        ok: true,
+      });
+    }
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
     setMessage(null);
     try {
       const res = await createUser(form);
-      setMessage({
-        text: `Login created. Username: ${res.data.username} · Temporary password: ${res.data.temp_password}. Share it privately. They must change it at first login.`,
-        ok: true,
-      });
+      showResult(res.data, `Login created for ${res.data.username}.`);
       setForm(emptyForm());
       fetchUsers();
     } catch (err) {
@@ -93,10 +106,7 @@ function UsersPage() {
     setMessage(null);
     try {
       const res = await resetUserPassword(u.id, resetPassword);
-      setMessage({
-        text: `${res.data.message} Temporary password: ${res.data.temp_password}`,
-        ok: true,
-      });
+      showResult(res.data, res.data.message);
       setResetFor(null);
       setResetPassword("");
       fetchUsers();
@@ -121,10 +131,7 @@ function UsersPage() {
     setMessage(null);
     try {
       const res = await resetUserPassword(r.user_id, "");
-      setMessage({
-        text: `${res.data.message} Temporary password for ${r.username}: ${res.data.temp_password}`,
-        ok: true,
-      });
+      showResult(res.data, res.data.message);
       fetchRequests();
       fetchUsers();
     } catch (err) {
@@ -213,7 +220,7 @@ function UsersPage() {
                 </div>
                 <div className="flex gap-2">
                   <Button onClick={() => handleResetFromRequest(r)}>
-                    Reset &amp; generate password
+                    Send login link{" "}
                   </Button>
                   <Button variant="secondary" onClick={() => handleDismiss(r)}>
                     Dismiss
@@ -254,7 +261,7 @@ function UsersPage() {
           </div>
           <div>
             <label className="text-xs text-gray-500">
-              Temporary password (blank = generate one)
+              Password (leave blank to send a login link){" "}
             </label>
             <input
               value={form.temp_password}
@@ -289,6 +296,7 @@ function UsersPage() {
           {message.text}
         </p>
       )}
+      <LoginLinkCard info={linkInfo} onClose={() => setLinkInfo(null)} />
 
       <input
         placeholder="Search by username, name or member number..."
@@ -378,8 +386,8 @@ function UsersPage() {
                       <div className="flex flex-wrap items-end gap-3">
                         <div>
                           <label className="text-xs text-gray-500">
-                            New temporary password for {u.username} (blank =
-                            generate one)
+                            New password for {u.username} (leave blank to send a
+                            login link)
                           </label>
                           <input
                             value={resetPassword}

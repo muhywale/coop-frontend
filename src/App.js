@@ -42,6 +42,8 @@ import CarryForwardPage from "./pages/CarryForwardPage";
 import UsersPage from "./pages/UsersPage";
 import BackupPage from "./pages/BackupPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ActivatePage from "./pages/ActivatePage";
+
 import MyReceiptsPage from "./pages/MyReceiptsPage";
 import NoticesPage from "./pages/NoticesPage";
 import MyRequestsPage from "./pages/MyRequestsPage";
@@ -329,6 +331,7 @@ function AppContent() {
             }
           />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/activate/:token" element={<ActivatePage />} />
           <Route
             path="/my-receipts"
             element={
