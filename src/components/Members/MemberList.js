@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { getMembers, deleteMember, createMemberLogin } from "../../api/api";
+import { getMembers, deleteMember, createUser } from "../../api/api";
 import { Table, TableHead, TableRow } from "../ui/Table";
 import Badge from "../ui/Badge";
 import Button from "../ui/Button";
+import LoginLinkCard from "../../components/LoginLinkCard";
 
 const filterClass = "border border-gray-300 rounded-md px-3 py-2";
 
@@ -13,6 +14,7 @@ function MemberList() {
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [linkInfo, setLinkInfo] = useState(null);
 
   const [loginFormFor, setLoginFormFor] = useState(null);
   const [loginData, setLoginData] = useState({
@@ -45,18 +47,23 @@ function MemberList() {
   const openLoginForm = (member) => {
     setLoginFormFor(member.id);
     setLoginData({
-      username: `member${member.id}`,
-      temp_password: String(member.member_number || member.id),
+      username: `member${member.member_number || member.id}`.replace(
+        /[^A-Za-z0-9._-]/g,
+        "",
+      ),
+      temp_password: "",
     });
-    setMessage("");
   };
 
   const submitLogin = async (memberId) => {
     try {
-      await createMemberLogin({ member_id: memberId, ...loginData });
-      setMessage(
-        `Login created — username: ${loginData.username}, temp password: ${loginData.temp_password}`,
-      );
+      const res = await createUser({
+        member_id: memberId,
+        username: loginData.username,
+        role: "member",
+      });
+      setLinkInfo(res.data.activation);
+      setMessage(`Login created for ${res.data.username}.`);
       setLoginFormFor(null);
     } catch (err) {
       setMessage(err.response?.data?.error || "Failed to create login");
@@ -88,6 +95,7 @@ function MemberList() {
           {message}
         </p>
       )}
+      <LoginLinkCard info={linkInfo} onClose={() => setLinkInfo(null)} />
 
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <input
@@ -173,21 +181,7 @@ function MemberList() {
                           className="block border border-gray-300 rounded-md px-3 py-2"
                         />
                       </div>
-                      <div>
-                        <label className="text-xs text-gray-500">
-                          Temporary Password
-                        </label>
-                        <input
-                          value={loginData.temp_password}
-                          onChange={(e) =>
-                            setLoginData({
-                              ...loginData,
-                              temp_password: e.target.value,
-                            })
-                          }
-                          className="block border border-gray-300 rounded-md px-3 py-2"
-                        />
-                      </div>
+
                       <Button onClick={() => submitLogin(member.id)}>
                         Save Login
                       </Button>
