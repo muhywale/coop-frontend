@@ -13,6 +13,7 @@ import {
 import { toLocalDateString } from "../utils/dateHelper";
 import PaymentLayoutPanel from "../components/PaymentLayoutPanel";
 import Button from "../components/ui/Button";
+import LoanSplitModal from "../components/LoanSplitModal";
 
 const EMPTY = {};
 const num = (v) => parseFloat(v) || 0;
@@ -60,6 +61,8 @@ const MemberRow = memo(function MemberRow({
   values,
   onChange,
   view,
+  splits,
+  onSplit,
 }) {
   const rowTotal = columns.reduce((s, c) => s + num(values[c.id]), 0);
 
@@ -119,19 +122,31 @@ const MemberRow = memo(function MemberRow({
       </td>
       {columns.map((c, index) => (
         <td key={c.id} className="py-1 px-2">
-          <input
-            type="number"
-            step="0.01"
-            min="0"
-            disabled={!c.linked_account_id}
-            data-row={rowIndex}
-            data-index={index}
-            value={values[c.id] ?? ""}
-            onChange={(e) => onChange(member.id, c.id, e.target.value)}
-            onKeyDown={handleKeyDown}
-            onWheel={(e) => e.target.blur()}
-            className={cellInput}
-          />
+          <div className="flex items-center gap-1">
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              disabled={!c.linked_account_id}
+              data-row={rowIndex}
+              data-index={index}
+              value={values[c.id] ?? ""}
+              onChange={(e) => onChange(member.id, c.id, e.target.value)}
+              onKeyDown={handleKeyDown}
+              onWheel={(e) => e.target.blur()}
+              className={cellInput}
+            />
+            {c.category === "loan" && c.linked_account_id && (
+              <button
+                type="button"
+                onClick={() => onSplit(member, c)}
+                title="Split between this member's running loans"
+                className={`text-xs px-1 rounded ${splits[c.id] ? "bg-indigo-100 text-indigo-700" : "text-gray-400 hover:text-indigo-600"}`}
+              >
+                ⇄{splits[c.id] ? splits[c.id].length : ""}
+              </button>
+            )}
+          </div>
         </td>
       ))}
       <td className="py-1 px-3 text-right font-medium whitespace-nowrap">
@@ -165,6 +180,30 @@ function PaymentDistributionPage() {
   const [filling, setFilling] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
+
+  const [splits, setSplits] = useState({}); // { memberId: { productId: [{ loan_id, amount }] } }
+  const [splitFor, setSplitFor] = useState(null);
+  const openSplit = useCallback(
+    (member, product) => setSplitFor({ member, product }),
+    [],
+  );
+
+  const applySplit = (list, sum) => {
+    const { member, product } = splitFor;
+    setSplits((prev) => {
+      const next = { ...prev, [member.id]: { ...(prev[member.id] || {}) } };
+      if (list && list.length > 0) next[member.id][product.id] = list;
+      else delete next[member.id][product.id];
+      return next;
+    });
+    if (list && list.length > 0) {
+      setRowValues((prev) => ({
+        ...prev,
+        [member.id]: { ...(prev[member.id] || {}), [product.id]: String(sum) },
+      }));
+    }
+    setSplitFor(null);
+  };
 
   const remember = (value) => {
     try {
@@ -358,6 +397,12 @@ function PaymentDistributionPage() {
       ...prev,
       [memberId]: { ...(prev[memberId] || {}), [productId]: value },
     }));
+    setSplits((prev) => {
+      if (!prev[memberId] || !prev[memberId][productId]) return prev;
+      const next = { ...prev, [memberId]: { ...prev[memberId] } };
+      delete next[memberId][productId];
+      return next;
+    });
   }, []);
 
   // Amounts count whether or not their column is currently shown, so nothing is ever dropped silently
@@ -462,8 +507,15 @@ function PaymentDistributionPage() {
         const v = num(rowValues[m.id]?.[c.id]);
         if (v > 0) amounts[c.id] = v;
       });
-      if (Object.keys(amounts).length > 0)
-        entries.push({ member_id: m.id, amounts });
+      if (Object.keys(amounts).length > 0) {
+        const entry = { member_id: m.id, amounts };
+        const used = {};
+        Object.entries(splits[m.id] || {}).forEach(([pid, list]) => {
+          if (amounts[pid]) used[pid] = list;
+        });
+        if (Object.keys(used).length > 0) entry.loan_split = used;
+        entries.push(entry);
+      }
     });
     if (entries.length === 0) {
       alert("Enter at least one amount first");
@@ -485,6 +537,13 @@ function PaymentDistributionPage() {
 
       // Clear saved rows so a second click can't post them twice; failed rows stay for fixing
       setRowValues((prev) => {
+        const next = { ...prev };
+        savedIds.forEach((id) => {
+          delete next[id];
+        });
+        return next;
+      });
+      setSplits((prev) => {
         const next = { ...prev };
         savedIds.forEach((id) => {
           delete next[id];
@@ -723,6 +782,8 @@ function PaymentDistributionPage() {
                 values={rowValues[m.id] || EMPTY}
                 onChange={updateCell}
                 view={view}
+                splits={splits[m.id] || EMPTY}
+                onSplit={openSplit}
               />
             ))}
           </tbody>
@@ -750,6 +811,16 @@ function PaymentDistributionPage() {
       </div>
 
       <div>{saveButton}</div>
+      {splitFor && (
+        <LoanSplitModal
+          member={splitFor.member}
+          product={splitFor.product}
+          total={rowValues[splitFor.member.id]?.[splitFor.product.id] || ""}
+          existing={splits[splitFor.member.id]?.[splitFor.product.id] || null}
+          onApply={applySplit}
+          onClose={() => setSplitFor(null)}
+        />
+      )}
     </div>
   );
 }
