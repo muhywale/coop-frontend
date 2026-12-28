@@ -96,8 +96,10 @@ function MyProfilePage() {
           </Card>
         </div>
 
-        <MyOwingCard note={contact?.payment_note} />
-
+        <MyOwingCard
+          note={contact?.payment_note}
+          defaultView={data.default_view}
+        />
         <div>
           <h3 className="text-lg font-semibold mb-3">My savings</h3>
           {savings.length === 0 ? (

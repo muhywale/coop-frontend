@@ -23,8 +23,10 @@ const itemLabel = (c) => {
   return c.label;
 };
 
-function MyOwingCard({ note }) {
-  const [period, setPeriod] = useState("month");
+function MyOwingCard({ note, defaultView }) {
+  const [period, setPeriod] = useState(
+    defaultView === "week" ? "week" : "month",
+  );
   const [date, setDate] = useState(toLocalDateString(new Date()));
   const [data, setData] = useState(null);
   const [error, setError] = useState("");

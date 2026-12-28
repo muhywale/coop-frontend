@@ -23,6 +23,7 @@ function CooperativeSettingsPage() {
     contact_whatsapp: "",
     payment_note: "",
     repayment_rounding: 1,
+    default_view: "month",
   });
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -39,6 +40,7 @@ function CooperativeSettingsPage() {
         contact_whatsapp: res.data.contact_whatsapp || "",
         payment_note: res.data.payment_note || "",
         repayment_rounding: res.data.repayment_rounding || 1,
+        default_view: res.data.default_view || "month",
       }),
     );
   }, []);
@@ -237,7 +239,23 @@ function CooperativeSettingsPage() {
             owe". The last installment collects the remainder.
           </p>
         </div>
-
+        <div className="border-t border-gray-100 pt-4">
+          <h3 className="font-semibold mb-1">How amounts due are shown</h3>
+          <label className="text-xs text-gray-500">
+            Members' "What I owe" opens by
+          </label>
+          <select
+            value={form.default_view}
+            onChange={set("default_view")}
+            className={inputClass}
+          >
+            <option value="month">Month (monthly cooperative)</option>
+            <option value="week">Week (weekly cooperative)</option>
+          </select>
+          <p className="text-xs text-gray-500 mt-1">
+            Members can still switch between the two.
+          </p>
+        </div>
         <div className="border-t border-gray-100 pt-4">
           <h3 className="font-semibold mb-1">What members see</h3>
           <p className="text-xs text-gray-500 mb-3">
