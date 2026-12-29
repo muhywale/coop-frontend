@@ -24,6 +24,9 @@ function CooperativeSettingsPage() {
     payment_note: "",
     repayment_rounding: 1,
     default_view: "month",
+    interest_due_day: 1,
+    interest_cycle: "month",
+    interest_first_period: "next",
   });
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -41,6 +44,9 @@ function CooperativeSettingsPage() {
         payment_note: res.data.payment_note || "",
         repayment_rounding: res.data.repayment_rounding || 1,
         default_view: res.data.default_view || "month",
+        interest_due_day: res.data.interest_due_day || 1,
+        interest_cycle: res.data.interest_cycle || "month",
+        interest_first_period: res.data.interest_first_period || "next",
       }),
     );
   }, []);
@@ -239,22 +245,78 @@ function CooperativeSettingsPage() {
             owe". The last installment collects the remainder.
           </p>
         </div>
-        <div className="border-t border-gray-100 pt-4">
-          <h3 className="font-semibold mb-1">How amounts due are shown</h3>
-          <label className="text-xs text-gray-500">
-            Members' "What I owe" opens by
-          </label>
-          <select
-            value={form.default_view}
-            onChange={set("default_view")}
-            className={inputClass}
-          >
-            <option value="month">Month (monthly cooperative)</option>
-            <option value="week">Week (weekly cooperative)</option>
-          </select>
-          <p className="text-xs text-gray-500 mt-1">
-            Members can still switch between the two.
-          </p>
+        <div className="border-t border-gray-100 pt-4 space-y-3">
+          <h3 className="font-semibold">How amounts due are shown</h3>
+          <div>
+            <label className="text-xs text-gray-500">
+              Members' "What I owe" opens by
+            </label>
+            <select
+              value={form.default_view}
+              onChange={set("default_view")}
+              className={inputClass}
+            >
+              <option value="month">Month (monthly cooperative)</option>
+              <option value="week">Week (weekly cooperative)</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-xs text-gray-500">
+              Interest on loans is charged
+            </label>
+            <select
+              value={form.interest_cycle}
+              onChange={set("interest_cycle")}
+              className={inputClass}
+            >
+              <option value="month">Monthly</option>
+              <option value="four_weeks">
+                Every 4 weeks from each loan's start
+              </option>
+            </select>
+          </div>
+          {form.interest_cycle === "month" ? (
+            <>
+              <div>
+                <label className="text-xs text-gray-500">
+                  A new loan's first interest shows
+                </label>
+                <select
+                  value={form.interest_first_period}
+                  onChange={set("interest_first_period")}
+                  className={inputClass}
+                >
+                  <option value="booking">
+                    In the month the loan is booked
+                  </option>
+                  <option value="next">In the month after</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-gray-500">
+                  Monthly interest falls due on day
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="28"
+                  value={form.interest_due_day}
+                  onChange={set("interest_due_day")}
+                  className={`${inputClass} w-28`}
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Used in the weekly view: interest shows in the week that holds
+                  this day. Enter 23 if members pay on the 23rd.
+                </p>
+              </div>
+            </>
+          ) : (
+            <p className="text-xs text-gray-500">
+              The first interest falls due 4 weeks after the loan is booked, on
+              the amount borrowed. After that it falls due every 4 weeks, on the
+              balance still owed. This takes effect once Step 4 is installed.
+            </p>
+          )}
         </div>
         <div className="border-t border-gray-100 pt-4">
           <h3 className="font-semibold mb-1">What members see</h3>
