@@ -32,6 +32,10 @@ function MyOwingCard({ note, defaultView }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    setPeriod(defaultView === "week" ? "week" : "month");
+  }, [defaultView]);
+
+  useEffect(() => {
     setError("");
     getPortalOwing(period, date)
       .then((res) => setData(res.data))
