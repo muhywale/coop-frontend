@@ -73,6 +73,9 @@ function MyOwingCard({ note, defaultView }) {
           <h3 className="font-semibold">
             What I owe {period === "month" ? "this month" : "this week"}
           </h3>
+          <p className="text-[10px] text-gray-300">
+            view: {String(defaultView)} · {period}
+          </p>
           {data && (
             <p className="text-xs text-gray-500">
               {fmt(data.periodStart)} – {fmt(data.periodEnd)}
