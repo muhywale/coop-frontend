@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { getPortalOwing } from "../api/api";
+import { getPortalOwing, getPortalSummary } from "../api/api";
 import { toLocalDateString } from "../utils/dateHelper";
 import Card from "./ui/Card";
 
@@ -28,6 +28,22 @@ function MyOwingCard({ note, defaultView }) {
     defaultView === "week" ? "week" : "month",
   );
   const [date, setDate] = useState(toLocalDateString(new Date()));
+  const [chosen, setChosen] = useState(false);
+
+  // Follow the cooperative's default view until the member picks one themselves
+  useEffect(() => {
+    if (chosen) return;
+    if (defaultView) {
+      setPeriod(defaultView === "week" ? "week" : "month");
+      return;
+    }
+    getPortalSummary()
+      .then((res) => {
+        if (!chosen)
+          setPeriod(res.data.default_view === "week" ? "week" : "month");
+      })
+      .catch(() => {});
+  }, [defaultView, chosen]);
 
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -74,7 +90,10 @@ function MyOwingCard({ note, defaultView }) {
           </button>
           <select
             value={period}
-            onChange={(e) => setPeriod(e.target.value)}
+            onChange={(e) => {
+              setChosen(true);
+              setPeriod(e.target.value);
+            }}
             className="border border-gray-300 rounded-md px-2 py-1 text-sm"
           >
             <option value="month">Monthly</option>
